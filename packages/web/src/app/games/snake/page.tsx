@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { TURN_SENSITIVITY_DEFAULT } from "@snack/shared";
 import { GamePageEnter } from "@/components/GamePageEnter";
 import { Navbar } from "@/components/Navbar";
@@ -13,8 +12,8 @@ import { formatScore, loadSoloScores } from "@/games/snake/lib/scores";
 import { loadSettings, saveSettings } from "@/games/snake/lib/settings";
 
 const SNAKE_RULES = [
-  "Aim 4 ways on screen (up/down/left/right) — or WASD / arrows / D-pad. Snake turns to face that side.",
-  "Turn sensitivity and solo best are saved on this device",
+  "Aim with the cursor or finger (from the snake’s head), WASD / arrows, or the on-screen stick on phone",
+  "Settings: Cursor vs Analog stick preference · turn sensitivity · solo best on this device",
   "Edge food is worth more — risk it near the void",
   "Arena shrinks over time — last snake alive wins online",
   "Solo practice works offline; online multiplayer needs a short connection first",
@@ -23,7 +22,6 @@ const SNAKE_RULES = [
 type Mode = "menu" | "solo" | "create" | "join";
 
 export default function SnakeGamePage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("menu");
   const [name, setName] = useState("You");
   const [joinCode, setJoinCode] = useState("");
@@ -35,7 +33,6 @@ export default function SnakeGamePage() {
     setBestScore(loadSoloScores().bestScore);
   }, []);
 
-  const toHub = () => router.push("/");
   const toMenu = () => {
     setBestScore(loadSoloScores().bestScore);
     setMode("menu");
@@ -139,9 +136,6 @@ export default function SnakeGamePage() {
             </div>
             <button type="button" className="btn-ghost w-full" onClick={() => setMode("solo")}>
               Solo practice (offline)
-            </button>
-            <button type="button" className="btn-ghost w-full text-white/55" onClick={toHub}>
-              Back to Play Grid Games
             </button>
           </div>
 

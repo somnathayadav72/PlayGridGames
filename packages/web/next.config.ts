@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     "@game-arena/pong-shared",
     "@game-arena/ttt-shared",
     "@game-arena/wave-shared",
+    "@game-arena/memory-shared",
+    "@game-arena/tank-shared",
   ],
 };
 

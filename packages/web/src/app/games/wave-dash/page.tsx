@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { LEVELS } from "@game-arena/wave-shared";
 import { GamePageEnter } from "@/components/GamePageEnter";
 import { Navbar } from "@/components/Navbar";
@@ -22,7 +21,6 @@ const WAVE_RULES = [
 type Mode = "menu" | "play";
 
 export default function WaveDashPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("menu");
   const [startLevel, setStartLevel] = useState(0);
   const [selected, setSelected] = useState(0);
@@ -71,13 +69,6 @@ export default function WaveDashPage() {
                 }}
               >
                 Play {String(selected + 1).padStart(2, "0")} · {LEVELS[selected]?.name ?? "level"}
-              </button>
-              <button
-                type="button"
-                className="btn-ghost w-full text-white/55"
-                onClick={() => router.push("/")}
-              >
-                Back to Play Grid Games
               </button>
             </div>
 

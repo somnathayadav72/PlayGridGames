@@ -29,19 +29,21 @@ import { pushSnapshot, sampleSnapshot, type SnapshotBuf } from "@/games/snake/li
 import { getSocket } from "@/games/snake/lib/socket";
 import {
   aimFromDir,
-  attachScreenAim,
+  aimFromPointerToHead,
+  attachPointerAim,
   clampSensitivity,
   dirFromState,
   emptyDirState,
-  type ScreenDir,
+  type PointerClient,
 } from "@/games/snake/lib/input";
+import type { SteerMode } from "@/games/snake/lib/settings";
 import { sfxCountdown, sfxDeath, sfxEat, sfxShrink, toggleMute, isMuted } from "@/games/snake/lib/sfx";
+import { AnalogStick } from "@/games/snake/components/AnalogStick";
 import { Hud } from "@/games/snake/components/Hud";
 import { GameOverCard } from "@/games/snake/components/GameOverCard";
 import { CountdownOverlay } from "@/games/snake/components/CountdownOverlay";
-import { MobileControls } from "@/games/snake/components/MobileControls";
 import { Lobby } from "@/games/snake/components/Lobby";
-import { SettingsButton, useTurnSensitivity } from "@/games/snake/components/SettingsButton";
+import { SettingsButton, useSnakeSettings } from "@/games/snake/components/SettingsButton";
 
 type Props = {
   playerName: string;
@@ -54,9 +56,9 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const aimRef = useRef<number | null>(null);
+  const pointerPointRef = useRef<PointerClient | null>(null);
+  const analogRef = useRef<{ x: number; y: number } | null>(null);
   const keysRef = useRef(emptyDirState());
-  const screenDirRef = useRef<ScreenDir | null>(null);
-  const padDirRef = useRef<ScreenDir | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const trailsRef = useRef<TrailParticle[]>([]);
   const trailAccRef = useRef(0);
@@ -70,9 +72,11 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
   const playerIdRef = useRef<string | null>(null);
   const lastEventTickRef = useRef(-1);
   const lastCountdownSfxRef = useRef<number | null>(null);
-  const { sensitivity, setSensitivity } = useTurnSensitivity();
+  const { sensitivity, setSensitivity, steerMode, setSteerMode } = useSnakeSettings();
   const sensitivityRef = useRef(sensitivity);
   sensitivityRef.current = sensitivity;
+  const steerModeRef = useRef<SteerMode>(steerMode);
+  steerModeRef.current = steerMode;
 
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,13 +104,31 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
   }, []);
 
   const recomputeAim = useCallback(() => {
-    const dir = dirFromState(keysRef.current) ?? screenDirRef.current ?? padDirRef.current;
-    emitAim(aimFromDir(dir));
+    // Priority: stick → keyboard → cursor
+    const stick = analogRef.current;
+    if (stick) {
+      emitAim(Math.atan2(stick.y, stick.x));
+      return;
+    }
+    const cardinal = dirFromState(keysRef.current);
+    if (cardinal) {
+      emitAim(aimFromDir(cardinal));
+      return;
+    }
+    const snap = sampleSnapshot(bufRef.current, performance.now());
+    const me =
+      snap?.players.find((p) => p.id === playerIdRef.current) ??
+      bufRef.current.to?.players.find((p) => p.id === playerIdRef.current);
+    const head = me?.alive ? me : null;
+    const next = aimFromPointerToHead(pointerPointRef.current, wrapRef.current, head);
+    if (next !== null || !pointerPointRef.current) {
+      emitAim(next);
+    }
   }, [emitAim]);
 
   useEffect(() => {
     recomputeAim();
-  }, [sensitivity, recomputeAim]);
+  }, [sensitivity, steerMode, recomputeAim]);
 
   useEffect(() => {
     const s = getSocket();
@@ -203,16 +225,12 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
     };
   }, [initialMode, joinCode, playerName]);
 
-  // Input
+  // Keyboard: mute + WASD/arrows
   useEffect(() => {
     const onKey = (e: KeyboardEvent, down: boolean) => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        keysRef.current.left = down;
-        e.preventDefault();
-      }
-      if (e.code === "ArrowRight" || e.code === "KeyD") {
-        keysRef.current.right = down;
-        e.preventDefault();
+      if (e.code === "KeyM" && down) {
+        setMutedState(toggleMute());
+        return;
       }
       if (e.code === "ArrowUp" || e.code === "KeyW") {
         keysRef.current.up = down;
@@ -222,8 +240,13 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
         keysRef.current.down = down;
         e.preventDefault();
       }
-      if (e.code === "KeyM" && down) {
-        setMutedState(toggleMute());
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keysRef.current.left = down;
+        e.preventDefault();
+      }
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keysRef.current.right = down;
+        e.preventDefault();
       }
       recomputeAim();
     };
@@ -237,13 +260,14 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
     };
   }, [recomputeAim]);
 
+  // Cursor / touch — always attached (not gated by Analog setting)
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    return attachScreenAim(
+    return attachPointerAim(
       el,
-      (dir) => {
-        screenDirRef.current = dir;
+      (point) => {
+        pointerPointRef.current = point;
         recomputeAim();
       },
       {
@@ -255,11 +279,12 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
     );
   }, [recomputeAim, room?.status]);
 
-  // Resend aim at ~20 Hz while playing (reconnect / drop safety)
+  // Recompute head→pointer aim + resend at ~20 Hz (snake moves under a still cursor)
   useEffect(() => {
     const id = setInterval(() => {
       const st = room?.status;
       if (st === "playing" || st === "countdown") {
+        recomputeAim();
         getSocket().emit("input", {
           aim: aimRef.current,
           gain: clampSensitivity(sensitivityRef.current),
@@ -267,7 +292,7 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
       }
     }, 50);
     return () => clearInterval(id);
-  }, [room?.status]);
+  }, [room?.status, recomputeAim]);
 
   // Render loop
   useEffect(() => {
@@ -415,7 +440,7 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
         ref={wrapRef}
         className="absolute inset-0 touch-none select-none"
         style={{ touchAction: "none", cursor: "crosshair" }}
-        aria-label="Game area. Press toward a screen edge to aim that direction."
+        aria-label="Game area. Point with cursor or finger — snake turns toward that spot from its head."
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
       </div>
@@ -463,13 +488,27 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
             players={hud.players}
           />
           <CountdownOverlay value={room?.countdown ?? null} />
-          <SettingsButton sensitivity={sensitivity} onSensitivityChange={setSensitivity} />
-          <MobileControls
-            onDir={(dir) => {
-              padDirRef.current = dir;
+          <SettingsButton
+            sensitivity={sensitivity}
+            onSensitivityChange={setSensitivity}
+            steerMode={steerMode}
+            onSteerModeChange={(m) => {
+              setSteerMode(m);
+              pointerPointRef.current = null;
+              analogRef.current = null;
               recomputeAim();
             }}
           />
+          {room?.status !== "gameover" && (
+            <div className={steerMode === "analog" ? "" : "md:hidden"}>
+              <AnalogStick
+                onVector={(v) => {
+                  analogRef.current = v;
+                  recomputeAim();
+                }}
+              />
+            </div>
+          )}
           {room?.status === "gameover" && (
             <GameOverCard
               score={hud.score}
@@ -486,7 +525,7 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
             className="pointer-events-none absolute left-1/2 z-10 hidden -translate-x-1/2 text-center font-[family-name:var(--font-inter)] text-xs text-white/50 sm:block"
             style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
           >
-            Aim 4-way · Room {room?.code} · M mute
+            Cursor · WASD · Room {room?.code} · M mute
           </div>
         </>
       )}

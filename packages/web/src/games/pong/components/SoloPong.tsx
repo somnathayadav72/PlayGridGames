@@ -18,7 +18,7 @@ import {
 import { Hud } from "@/games/pong/components/Hud";
 import { CountdownOverlay } from "@/games/pong/components/CountdownOverlay";
 import { GameOverCard } from "@/games/pong/components/GameOverCard";
-import { emptyKeys, integrateKeys, y01FromClientY } from "@/games/pong/lib/input";
+import { attachPaddleDrag, emptyKeys, integrateKeys } from "@/games/pong/lib/input";
 import { drawPong } from "@/games/pong/lib/render";
 
 type Props = {
@@ -127,34 +127,17 @@ export function SoloPong({ playerName = "You", onExit }: Props) {
     };
   }, [restart, setPausedState]);
 
-  // Pointer
+  // Drag-only paddle (no hover float)
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const setFromEvent = (clientY: number) => {
-      if (pausedRef.current || stateRef.current.status === "gameover") return;
-      const rect = el.getBoundingClientRect();
-      y01Ref.current = y01FromClientY(clientY, rect);
-    };
-    const onDown = (e: PointerEvent) => {
-      try {
-        el.setPointerCapture(e.pointerId);
-      } catch {
-        /* ignore */
-      }
-      setFromEvent(e.clientY);
-    };
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" || el.hasPointerCapture(e.pointerId)) {
-        setFromEvent(e.clientY);
-      }
-    };
-    el.addEventListener("pointerdown", onDown);
-    el.addEventListener("pointermove", onMove);
-    return () => {
-      el.removeEventListener("pointerdown", onDown);
-      el.removeEventListener("pointermove", onMove);
-    };
+    return attachPaddleDrag(el, {
+      getY01: () => y01Ref.current,
+      setY01: (y) => {
+        y01Ref.current = y;
+      },
+      isBlocked: () => pausedRef.current || stateRef.current.status === "gameover",
+    });
   }, []);
 
   // Auto-pause when leaving tab
@@ -277,8 +260,8 @@ export function SoloPong({ playerName = "You", onExit }: Props) {
       <div
         ref={wrapRef}
         className="absolute inset-0 touch-none select-none"
-        style={{ touchAction: "none", cursor: "ns-resize" }}
-        aria-label="Pong vs computer. Drag or use W/S to move your paddle."
+        style={{ touchAction: "none", cursor: "grab" }}
+        aria-label="Pong vs computer. Drag your paddle, or use W/S."
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
       </div>
@@ -347,7 +330,7 @@ export function SoloPong({ playerName = "You", onExit }: Props) {
         className="pointer-events-none absolute left-1/2 z-10 hidden -translate-x-1/2 text-center font-[family-name:var(--font-inter)] text-xs text-white/50 sm:block"
         style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
       >
-        Computer (left) vs You (right) · Drag · W/S · Esc pause
+        Computer (left) vs You (right) · Drag paddle · W/S · Esc pause
       </div>
     </div>
   );

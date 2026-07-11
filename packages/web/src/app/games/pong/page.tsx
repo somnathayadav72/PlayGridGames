@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { GamePageEnter } from "@/components/GamePageEnter";
 import { Navbar } from "@/components/Navbar";
 import { RulesAccordion } from "@/components/RulesAccordion";
@@ -12,7 +11,7 @@ const PONG_RULES = [
   "First to 7 points wins",
   "Online: 2 players · host is left (amber), guest is right (teal)",
   "Offline: you are right (teal), Computer is left (amber) — no server needed",
-  "Move paddle: drag on the court, or W/S and ↑/↓",
+  "Move your paddle by dragging it (hold and slide) — or W/S and ↑/↓. No free-float cursor follow.",
   "Ball speeds up slightly on each paddle hit",
   "Online rooms need a short connection first — offline vs computer works anytime",
 ];
@@ -20,7 +19,6 @@ const PONG_RULES = [
 type Mode = "menu" | "solo" | "create" | "join";
 
 export default function PongPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("menu");
   const [name, setName] = useState("You");
   const [joinCode, setJoinCode] = useState("");
@@ -104,13 +102,6 @@ export default function PongPage() {
                   Join
                 </button>
               </div>
-              <button
-                type="button"
-                className="btn-ghost w-full text-white/55"
-                onClick={() => router.push("/")}
-              >
-                Back to Play Grid Games
-              </button>
             </div>
 
             <RulesAccordion title="How to play" items={PONG_RULES} />

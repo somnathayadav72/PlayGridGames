@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { GamePageEnter } from "@/components/GamePageEnter";
 import { Navbar } from "@/components/Navbar";
 import { RulesAccordion } from "@/components/RulesAccordion";
@@ -20,7 +19,6 @@ const LUDO_RULES = [
 type Mode = "menu" | "solo1" | "solo3" | "create" | "join" | "resume";
 
 export default function LudoPage() {
-  const router = useRouter();
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<Mode>("menu");
   const [name, setName] = useState("You");
@@ -142,13 +140,6 @@ export default function LudoPage() {
                   Join
                 </button>
               </div>
-              <button
-                type="button"
-                className="btn-ghost w-full text-white/55"
-                onClick={() => router.push("/")}
-              >
-                Back to Play Grid Games
-              </button>
             </div>
 
             <RulesAccordion title="Rules & tips" items={LUDO_RULES} />

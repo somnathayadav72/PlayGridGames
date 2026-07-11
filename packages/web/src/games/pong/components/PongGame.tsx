@@ -12,7 +12,7 @@ import { Hud } from "@/games/pong/components/Hud";
 import { CountdownOverlay } from "@/games/pong/components/CountdownOverlay";
 import { GameOverCard } from "@/games/pong/components/GameOverCard";
 import { getPongSocket } from "@/games/pong/lib/socket";
-import { emptyKeys, integrateKeys, y01FromClientY } from "@/games/pong/lib/input";
+import { attachPaddleDrag, emptyKeys, integrateKeys } from "@/games/pong/lib/input";
 import { drawPong } from "@/games/pong/lib/render";
 
 type Props = {
@@ -121,48 +121,21 @@ export function PongGame({ playerName, initialMode, joinCode, onExit }: Props) {
     };
   }, []);
 
-  // Pointer aim on canvas wrap
+  // Drag-only paddle (no hover float)
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-
-    const setFromEvent = (clientY: number) => {
-      const rect = el.getBoundingClientRect();
-      y01Ref.current = y01FromClientY(clientY, rect);
-      emitInput();
-    };
-
-    const onPointer = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.buttons === 0 && e.type !== "pointermove") return;
-      // Always track move when over canvas for mouse; touch requires contact
-      if (e.pointerType === "mouse" || e.pressure > 0 || e.buttons > 0 || e.type === "pointerdown") {
-        setFromEvent(e.clientY);
-      }
-    };
-
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" || el.hasPointerCapture(e.pointerId)) {
-        setFromEvent(e.clientY);
-      }
-    };
-
-    const onDown = (e: PointerEvent) => {
-      try {
-        el.setPointerCapture(e.pointerId);
-      } catch {
-        /* ignore */
-      }
-      setFromEvent(e.clientY);
-    };
-
-    el.addEventListener("pointerdown", onDown);
-    el.addEventListener("pointermove", onMove);
-    el.addEventListener("pointerup", onPointer);
-    return () => {
-      el.removeEventListener("pointerdown", onDown);
-      el.removeEventListener("pointermove", onMove);
-      el.removeEventListener("pointerup", onPointer);
-    };
+    return attachPaddleDrag(el, {
+      getY01: () => y01Ref.current,
+      setY01: (y) => {
+        y01Ref.current = y;
+        emitInput();
+      },
+      isBlocked: () => {
+        const st = room?.status;
+        return st !== "playing" && st !== "countdown";
+      },
+    });
   }, [emitInput, room?.status]);
 
   // Keyboard integrate + input emit ~25 Hz
@@ -277,8 +250,8 @@ export function PongGame({ playerName, initialMode, joinCode, onExit }: Props) {
       <div
         ref={wrapRef}
         className="absolute inset-0 touch-none select-none"
-        style={{ touchAction: "none", cursor: "ns-resize" }}
-        aria-label="Pong court. Drag or use W/S and arrows to move your paddle."
+        style={{ touchAction: "none", cursor: "grab" }}
+        aria-label="Pong court. Drag your paddle, or use W/S and arrows."
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
       </div>
@@ -345,7 +318,7 @@ export function PongGame({ playerName, initialMode, joinCode, onExit }: Props) {
             className="pointer-events-none absolute left-1/2 z-10 hidden -translate-x-1/2 text-center font-[family-name:var(--font-inter)] text-xs text-white/50 sm:block"
             style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
           >
-            Drag · W/S or ↑↓ · first to 7
+            Drag paddle · W/S or ↑↓ · first to 7
           </div>
         </>
       )}

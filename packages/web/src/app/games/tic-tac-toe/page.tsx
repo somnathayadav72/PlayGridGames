@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { GamePageEnter } from "@/components/GamePageEnter";
 import { Navbar } from "@/components/Navbar";
 import { RulesAccordion } from "@/components/RulesAccordion";
@@ -18,7 +17,6 @@ const RULES = [
 type Mode = "menu" | "solo" | "create" | "join";
 
 export default function TttPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("menu");
   const [name, setName] = useState("You");
   const [joinCode, setJoinCode] = useState("");
@@ -103,13 +101,6 @@ export default function TttPage() {
                   Join
                 </button>
               </div>
-              <button
-                type="button"
-                className="btn-ghost w-full text-white/55"
-                onClick={() => router.push("/")}
-              >
-                Back to Play Grid Games
-              </button>
             </div>
 
             <RulesAccordion title="How to play" items={RULES} />

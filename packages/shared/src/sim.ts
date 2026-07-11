@@ -130,7 +130,7 @@ export function applyInputs(state: GameState, inputs: PlayerInput[]): void {
 }
 
 function movePlayer(p: Player, dt: number): void {
-  // Turn toward screen aim (cardinal heading), or decay turn when released
+  // Turn toward aim heading (free angle from client), or decay turn when released
   let target = 0;
   if (p.aimAngle != null && Number.isFinite(p.aimAngle)) {
     const err = angleDelta(p.angle, p.aimAngle);

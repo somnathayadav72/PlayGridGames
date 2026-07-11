@@ -27,18 +27,20 @@ import {
   updateTrails,
   type TrailParticle,
 } from "@/games/snake/lib/render/trails";
+import { AnalogStick } from "@/games/snake/components/AnalogStick";
 import { Hud } from "@/games/snake/components/Hud";
 import { GameOverCard } from "@/games/snake/components/GameOverCard";
-import { MobileControls } from "@/games/snake/components/MobileControls";
-import { SettingsButton, useTurnSensitivity } from "@/games/snake/components/SettingsButton";
+import { SettingsButton, useSnakeSettings } from "@/games/snake/components/SettingsButton";
 import {
   aimFromDir,
-  attachScreenAim,
+  aimFromPointerToHead,
+  attachPointerAim,
   clampSensitivity,
   dirFromState,
   emptyDirState,
-  type ScreenDir,
+  type PointerClient,
 } from "@/games/snake/lib/input";
+import type { SteerMode } from "@/games/snake/lib/settings";
 import { loadSoloScores, recordSoloGame } from "@/games/snake/lib/scores";
 import { sfxDeath, sfxEat, sfxShrink } from "@/games/snake/lib/sfx";
 
@@ -53,9 +55,12 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
   const stateRef = useRef<GameState>(createLocalGame(playerName));
   /** Merged aim heading (radians) or null */
   const aimRef = useRef<number | null>(null);
+  /** Cursor / touch: client pointer → head-relative aim */
+  const pointerPointRef = useRef<PointerClient | null>(null);
+  /** On-screen stick (when active, overrides cursor) */
+  const analogRef = useRef<{ x: number; y: number } | null>(null);
+  /** WASD / arrows backup */
   const keysRef = useRef(emptyDirState());
-  const screenDirRef = useRef<ScreenDir | null>(null);
-  const padDirRef = useRef<ScreenDir | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const trailsRef = useRef<TrailParticle[]>([]);
   const trailAccRef = useRef(0);
@@ -66,9 +71,11 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
   const lastTsRef = useRef(0);
   const rafRef = useRef(0);
   const hudAccRef = useRef(0);
-  const { sensitivity, setSensitivity } = useTurnSensitivity();
+  const { sensitivity, setSensitivity, steerMode, setSteerMode } = useSnakeSettings();
   const sensitivityRef = useRef(sensitivity);
   sensitivityRef.current = sensitivity;
+  const steerModeRef = useRef<SteerMode>(steerMode);
+  steerModeRef.current = steerMode;
 
   const [hud, setHud] = useState({
     score: 0,
@@ -93,9 +100,9 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
   }, []);
 
   const clearSteer = useCallback(() => {
+    pointerPointRef.current = null;
+    analogRef.current = null;
     keysRef.current = emptyDirState();
-    screenDirRef.current = null;
-    padDirRef.current = null;
     aimRef.current = null;
   }, []);
 
@@ -121,8 +128,24 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
       aimRef.current = null;
       return;
     }
-    const dir = dirFromState(keysRef.current) ?? screenDirRef.current ?? padDirRef.current;
-    aimRef.current = aimFromDir(dir);
+    // Priority: stick (when held) → keyboard → cursor
+    const stick = analogRef.current;
+    if (stick) {
+      aimRef.current = Math.atan2(stick.y, stick.x);
+      return;
+    }
+    const cardinal = dirFromState(keysRef.current);
+    if (cardinal) {
+      aimRef.current = aimFromDir(cardinal);
+      return;
+    }
+    const me = stateRef.current.players[0];
+    const head = me?.alive ? me : null;
+    const next = aimFromPointerToHead(pointerPointRef.current, wrapRef.current, head);
+    // Keep last heading in head dead-zone while pointer is still active
+    if (next !== null || !pointerPointRef.current) {
+      aimRef.current = next;
+    }
   }, []);
 
   const restart = useCallback(() => {
@@ -130,9 +153,9 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
     particlesRef.current = [];
     trailsRef.current = [];
     aimRef.current = null;
+    pointerPointRef.current = null;
+    analogRef.current = null;
     keysRef.current = emptyDirState();
-    screenDirRef.current = null;
-    padDirRef.current = null;
     vignetteRef.current = 0;
     shakeRef.current = 0;
     displayScoreRef.current = 0;
@@ -177,8 +200,9 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
 
   useEffect(() => {
     recomputeAim();
-  }, [sensitivity, recomputeAim]);
+  }, [sensitivity, steerMode, recomputeAim]);
 
+  // Keyboard: pause + WASD/arrows (always available)
   useEffect(() => {
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (down && (e.code === "Escape" || e.code === "KeyP")) {
@@ -195,20 +219,20 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
         }
         return;
       }
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        keysRef.current.left = down;
-        e.preventDefault();
-      }
-      if (e.code === "ArrowRight" || e.code === "KeyD") {
-        keysRef.current.right = down;
-        e.preventDefault();
-      }
       if (e.code === "ArrowUp" || e.code === "KeyW") {
         keysRef.current.up = down;
         e.preventDefault();
       }
       if (e.code === "ArrowDown" || e.code === "KeyS") {
         keysRef.current.down = down;
+        e.preventDefault();
+      }
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keysRef.current.left = down;
+        e.preventDefault();
+      }
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keysRef.current.right = down;
         e.preventDefault();
       }
       if (down && (e.code === "Space" || e.code === "Enter") && stateRef.current.status === "gameover") {
@@ -220,27 +244,27 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
     const ku = (e: KeyboardEvent) => onKey(e, false);
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
-
-    const wrap = wrapRef.current;
-    const detachScreen = wrap
-      ? attachScreenAim(
-          wrap,
-          (dir) => {
-            screenDirRef.current = dir;
-            recomputeAim();
-          },
-          {
-            isBlocked: () => pausedRef.current || gameOverRef.current,
-          },
-        )
-      : () => {};
-
     return () => {
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
-      detachScreen();
     };
-  }, [restart, recomputeAim, setPausedState]);
+  }, [restart, setPausedState, recomputeAim]);
+
+  // Cursor / touch aim — always on (not disabled by Analog settings)
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    return attachPointerAim(
+      wrap,
+      (point) => {
+        pointerPointRef.current = point;
+        recomputeAim();
+      },
+      {
+        isBlocked: () => pausedRef.current || gameOverRef.current,
+      },
+    );
+  }, [recomputeAim]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -306,6 +330,8 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
       if (state.status === "playing" && !isPaused) {
         accumRef.current += frameDt;
         while (accumRef.current >= TICK_DT) {
+          // Refresh head→pointer aim each tick (snake moves under a still cursor)
+          recomputeAim();
           const events = step(
             state,
             [
@@ -406,7 +432,7 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
         ref={wrapRef}
         className="absolute inset-0 touch-none select-none"
         style={{ touchAction: "none", cursor: "crosshair" }}
-        aria-label="Game area. Press toward a screen edge to aim that direction."
+        aria-label="Game area. Point with cursor or finger — snake turns toward that spot from its head."
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
       </div>
@@ -420,6 +446,11 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
       <SettingsButton
         sensitivity={sensitivity}
         onSensitivityChange={setSensitivity}
+        steerMode={steerMode}
+        onSteerModeChange={(m) => {
+          setSteerMode(m);
+          clearSteer();
+        }}
         onOpenChange={(open) => {
           settingsHoldRef.current = open;
           if (open) {
@@ -450,13 +481,18 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
           Pause
         </button>
       )}
-      <MobileControls
-        onDir={(dir) => {
-          if (pausedRef.current) return;
-          padDirRef.current = dir;
-          recomputeAim();
-        }}
-      />
+      {/* Stick: always on phone; on desktop only if settings = Analog */}
+      {!gameOver && !paused && (
+        <div className={steerMode === "analog" ? "" : "md:hidden"}>
+          <AnalogStick
+            onVector={(v) => {
+              if (pausedRef.current) return;
+              analogRef.current = v;
+              recomputeAim();
+            }}
+          />
+        </div>
+      )}
       {paused && !gameOver && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#1A0F1F]/45 p-3 backdrop-blur-[3px] safe-pb sm:p-4">
           <div className="modal-card text-center">
@@ -496,7 +532,7 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
         className="pointer-events-none absolute left-1/2 z-10 hidden -translate-x-1/2 text-center text-sm text-white/55 font-[family-name:var(--font-inter)] sm:block"
         style={{ bottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
       >
-        Aim with screen / WASD / arrows · Esc pause
+        Cursor · WASD · stick on phone · Esc pause
       </div>
     </div>
   );

@@ -106,10 +106,10 @@ export const games: GameEntry[] = [
     title: "Memory Flip",
     tagline: "Match pairs. Break minds.",
     description:
-      "Turn-based memory match for 2 players. Flip, remember, steal the board. Coming soon.",
-    thumbnail: "/games/placeholders/memory.svg",
-    players: "2 players",
-    status: "coming-soon",
+      "Turn-based memory match — vs computer, pass-and-play, or 2-player online with room codes.",
+    thumbnail: "/games/memory/thumbnail.svg",
+    players: "1–2 players",
+    status: "live",
     accentColor: "#8E7DE3",
   },
   {
@@ -117,10 +117,10 @@ export const games: GameEntry[] = [
     title: "Tank Duel",
     tagline: "Tread lightly. Fire often.",
     description:
-      "Top-down tank skirmish with destructible cover and room codes. Coming soon.",
-    thumbnail: "/games/placeholders/tank-duel.svg",
-    players: "2 players",
-    status: "coming-soon",
+      "Top-down tank skirmish with destructible cover — vs computer offline, or 2-player online with room codes.",
+    thumbnail: "/games/tank-duel/thumbnail.svg",
+    players: "1–2 players",
+    status: "live",
     accentColor: "#7CB342",
   },
 ];

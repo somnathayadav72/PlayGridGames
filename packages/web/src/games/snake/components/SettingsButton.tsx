@@ -3,16 +3,28 @@
 import { useEffect, useState } from "react";
 import { TURN_SENSITIVITY_DEFAULT } from "@snack/shared";
 import { SensitivityControl } from "@/games/snake/components/SensitivityControl";
-import { loadSettings, saveSettings } from "@/games/snake/lib/settings";
+import {
+  loadSettings,
+  saveSettings,
+  type SteerMode,
+} from "@/games/snake/lib/settings";
 
 type Props = {
   sensitivity: number;
   onSensitivityChange: (v: number) => void;
+  steerMode: SteerMode;
+  onSteerModeChange: (m: SteerMode) => void;
   /** e.g. pause solo game while settings is open */
   onOpenChange?: (open: boolean) => void;
 };
 
-export function SettingsButton({ sensitivity, onSensitivityChange, onOpenChange }: Props) {
+export function SettingsButton({
+  sensitivity,
+  onSensitivityChange,
+  steerMode,
+  onSteerModeChange,
+  onOpenChange,
+}: Props) {
   const [open, setOpen] = useState(false);
 
   const setOpenSafe = (next: boolean) => {
@@ -48,24 +60,48 @@ export function SettingsButton({ sensitivity, onSensitivityChange, onOpenChange 
           onClick={() => setOpenSafe(false)}
         >
           <div
-            className="modal-card w-[min(92vw,360px)]"
+            className="modal-card w-[min(92vw,380px)]"
             onClick={(e) => e.stopPropagation()}
+            data-no-steer
           >
             <p className="label">Settings</p>
             <h2 className="mt-1 font-[family-name:var(--font-space)] text-2xl text-white">
               Controls
             </h2>
-            <p className="mt-2 font-[family-name:var(--font-inter)] text-sm text-white/55">
-              How quickly your snake turns toward the direction you aim.
-            </p>
+
+            {/* Steer mode */}
+            <div className="mt-5">
+              <p className="label">Steer mode</p>
+              <div
+                className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl bg-white/[0.06] p-1.5"
+                role="radiogroup"
+                aria-label="Steer mode"
+              >
+                <ModeOption
+                  active={steerMode === "cursor"}
+                  title="Cursor"
+                  desc="Point with mouse or finger"
+                  onClick={() => onSteerModeChange("cursor")}
+                />
+                <ModeOption
+                  active={steerMode === "analog"}
+                  title="Analog"
+                  desc="On-screen stick steers"
+                  onClick={() => onSteerModeChange("analog")}
+                />
+              </div>
+              <p className="mt-2 font-[family-name:var(--font-inter)] text-xs leading-relaxed text-white/45">
+                {steerMode === "cursor"
+                  ? "Cursor / touch aims from the snake’s head. WASD still works. Stick shows on phone."
+                  : "On-screen stick always visible (desktop + phone). Stick overrides cursor while held."}
+              </p>
+            </div>
 
             <div className="mt-5 rounded-2xl bg-white/8 px-4 py-4">
               <SensitivityControl
                 compact
                 value={sensitivity}
-                onChange={(v) => {
-                  onSensitivityChange(v);
-                }}
+                onChange={onSensitivityChange}
               />
             </div>
 
@@ -83,18 +119,76 @@ export function SettingsButton({ sensitivity, onSensitivityChange, onOpenChange 
   );
 }
 
-/** Hook: load sensitivity after mount (avoids SSR/localStorage mismatch). */
-export function useTurnSensitivity() {
+function ModeOption({
+  active,
+  title,
+  desc,
+  onClick,
+}: {
+  active: boolean;
+  title: string;
+  desc: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={[
+        "rounded-xl px-3 py-3 text-left transition",
+        active
+          ? "bg-[#5FD9C6]/20 ring-1 ring-[#5FD9C6]/50"
+          : "bg-transparent hover:bg-white/[0.06]",
+      ].join(" ")}
+    >
+      <span
+        className={[
+          "block font-[family-name:var(--font-space)] text-sm",
+          active ? "text-[#5FD9C6]" : "text-white/85",
+        ].join(" ")}
+      >
+        {title}
+      </span>
+      <span className="mt-0.5 block font-[family-name:var(--font-inter)] text-[11px] leading-snug text-white/45">
+        {desc}
+      </span>
+    </button>
+  );
+}
+
+/** Hook: load settings after mount (avoids SSR/localStorage mismatch). */
+export function useSnakeSettings() {
   const [sensitivity, setSensitivity] = useState(TURN_SENSITIVITY_DEFAULT);
+  const [steerMode, setSteerMode] = useState<SteerMode>("cursor");
 
   useEffect(() => {
-    setSensitivity(loadSettings().turnSensitivity);
+    const s = loadSettings();
+    setSensitivity(s.turnSensitivity);
+    setSteerMode(s.steerMode);
   }, []);
 
-  const update = (v: number) => {
+  const updateSensitivity = (v: number) => {
     const next = saveSettings({ turnSensitivity: v });
     setSensitivity(next.turnSensitivity);
   };
 
-  return { sensitivity, setSensitivity: update } as const;
+  const updateSteerMode = (m: SteerMode) => {
+    const next = saveSettings({ steerMode: m });
+    setSteerMode(next.steerMode);
+  };
+
+  return {
+    sensitivity,
+    setSensitivity: updateSensitivity,
+    steerMode,
+    setSteerMode: updateSteerMode,
+  } as const;
+}
+
+/** @deprecated use useSnakeSettings */
+export function useTurnSensitivity() {
+  const { sensitivity, setSensitivity } = useSnakeSettings();
+  return { sensitivity, setSensitivity } as const;
 }

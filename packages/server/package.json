@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@game-arena/ludo-shared": "*",
+    "@game-arena/memory-shared": "*",
     "@game-arena/pong-shared": "*",
+    "@game-arena/tank-shared": "*",
     "@game-arena/ttt-shared": "*",
     "@snack/shared": "*",
 
