@@ -1,0 +1,16 @@
+{
+  "name": "game-arena",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev:all",
+    "dev:all": "npm run dev -w server & npm run dev -w web",
+    "dev:web": "npm run dev -w web",
+    "dev:server": "npm run dev -w server",
+    "build": "npm run build -w web",
+    "start:server": "npm run start -w server",
+    "lint": "npm run lint -w web"
+  }
+}
