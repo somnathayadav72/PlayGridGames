@@ -70,38 +70,6 @@ export const games: GameEntry[] = [
     accentColor: "#5FD9C6",
   },
   {
-    slug: "connect-four",
-    title: "Connect Four",
-    tagline: "Drop. Block. Connect.",
-    description: "Classic 2-player grid battles with room codes. Coming soon.",
-    thumbnail: "/games/placeholders/connect-four.svg",
-    players: "2 players",
-    status: "coming-soon",
-    accentColor: "#8E7DE3",
-  },
-  {
-    slug: "checkers",
-    title: "Checkers Duel",
-    tagline: "Jump. Crown. Conquer.",
-    description:
-      "Classic multiplayer checkers with forced jumps and king races. Coming soon.",
-    thumbnail: "/games/placeholders/checkers.svg",
-    players: "2 players",
-    status: "coming-soon",
-    accentColor: "#F2A65A",
-  },
-  {
-    slug: "air-hockey",
-    title: "Air Hockey",
-    tagline: "Slap shots. Fast pads.",
-    description:
-      "Real-time air hockey table — first to the score limit wins. Coming soon.",
-    thumbnail: "/games/placeholders/air-hockey.svg",
-    players: "2 players",
-    status: "coming-soon",
-    accentColor: "#4EC6F0",
-  },
-  {
     slug: "memory",
     title: "Memory Flip",
     tagline: "Match pairs. Break minds.",
@@ -123,4 +91,27 @@ export const games: GameEntry[] = [
     status: "live",
     accentColor: "#7CB342",
   },
+  {
+    slug: "chess",
+    title: "Chess",
+    tagline: "Think deep. Strike once.",
+    description:
+      "Classic chess — vs computer offline or 1v1 online with room codes. Coming soon.",
+    thumbnail: "/games/placeholders/chess.svg",
+    players: "1–2 players",
+    status: "coming-soon",
+    accentColor: "#FFE9A8",
+  },
+  {
+    slug: "sketch-guess",
+    title: "Sketch Guess",
+    tagline: "Draw wild. Guess fast.",
+    description:
+      "One draws, others race to guess — party rounds with room codes. Coming soon.",
+    thumbnail: "/games/placeholders/sketch-guess.svg",
+    players: "2–8 players",
+    status: "coming-soon",
+    accentColor: "#4EC6F0",
+  },
 ];
+

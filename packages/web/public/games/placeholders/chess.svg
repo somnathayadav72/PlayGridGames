@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a1a30"/>
+      <stop offset="100%" stop-color="#1A0F1F"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <!-- board -->
+  <g transform="translate(200 60)">
+    <!-- 8x8 checker, dusk palette -->
+    <rect width="240" height="240" rx="8" fill="#3B1F3D"/>
+    <!-- light / dark squares -->
+    <g>
+      <rect x="0" y="0" width="30" height="30" fill="#5a3a48"/>
+      <rect x="60" y="0" width="30" height="30" fill="#5a3a48"/>
+      <rect x="120" y="0" width="30" height="30" fill="#5a3a48"/>
+      <rect x="180" y="0" width="30" height="30" fill="#5a3a48"/>
+      <rect x="30" y="30" width="30" height="30" fill="#5a3a48"/>
+      <rect x="90" y="30" width="30" height="30" fill="#5a3a48"/>
+      <rect x="150" y="30" width="30" height="30" fill="#5a3a48"/>
+      <rect x="210" y="30" width="30" height="30" fill="#5a3a48"/>
+      <rect x="0" y="60" width="30" height="30" fill="#5a3a48"/>
+      <rect x="60" y="60" width="30" height="30" fill="#5a3a48"/>
+      <rect x="120" y="60" width="30" height="30" fill="#5a3a48"/>
+      <rect x="180" y="60" width="30" height="30" fill="#5a3a48"/>
+      <rect x="30" y="90" width="30" height="30" fill="#5a3a48"/>
+      <rect x="90" y="90" width="30" height="30" fill="#5a3a48"/>
+      <rect x="150" y="90" width="30" height="30" fill="#5a3a48"/>
+      <rect x="210" y="90" width="30" height="30" fill="#5a3a48"/>
+      <rect x="0" y="120" width="30" height="30" fill="#5a3a48"/>
+      <rect x="60" y="120" width="30" height="30" fill="#5a3a48"/>
+      <rect x="120" y="120" width="30" height="30" fill="#5a3a48"/>
+      <rect x="180" y="120" width="30" height="30" fill="#5a3a48"/>
+      <rect x="30" y="150" width="30" height="30" fill="#5a3a48"/>
+      <rect x="90" y="150" width="30" height="30" fill="#5a3a48"/>
+      <rect x="150" y="150" width="30" height="30" fill="#5a3a48"/>
+      <rect x="210" y="150" width="30" height="30" fill="#5a3a48"/>
+      <rect x="0" y="180" width="30" height="30" fill="#5a3a48"/>
+      <rect x="60" y="180" width="30" height="30" fill="#5a3a48"/>
+      <rect x="120" y="180" width="30" height="30" fill="#5a3a48"/>
+      <rect x="180" y="180" width="30" height="30" fill="#5a3a48"/>
+      <rect x="30" y="210" width="30" height="30" fill="#5a3a48"/>
+      <rect x="90" y="210" width="30" height="30" fill="#5a3a48"/>
+      <rect x="150" y="210" width="30" height="30" fill="#5a3a48"/>
+      <rect x="210" y="210" width="30" height="30" fill="#5a3a48"/>
+    </g>
+    <rect width="240" height="240" rx="8" fill="none" stroke="#FFE9A8" stroke-opacity="0.35" stroke-width="2"/>
+    <!-- pieces -->
+    <text x="45" y="52" fill="#FFE9A8" font-size="22" font-family="system-ui" text-anchor="middle">♟</text>
+    <text x="105" y="52" fill="#FFE9A8" font-size="22" font-family="system-ui" text-anchor="middle">♞</text>
+    <text x="165" y="52" fill="#FFE9A8" font-size="22" font-family="system-ui" text-anchor="middle">♝</text>
+    <text x="45" y="202" fill="#5FD9C6" font-size="22" font-family="system-ui" text-anchor="middle">♙</text>
+    <text x="105" y="202" fill="#5FD9C6" font-size="22" font-family="system-ui" text-anchor="middle">♘</text>
+    <text x="135" y="142" fill="#F2A65A" font-size="26" font-family="system-ui" text-anchor="middle">♔</text>
+  </g>
+</svg>
