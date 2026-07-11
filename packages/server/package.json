@@ -10,7 +10,10 @@
   },
   "dependencies": {
     "@game-arena/ludo-shared": "*",
+    "@game-arena/pong-shared": "*",
+    "@game-arena/ttt-shared": "*",
     "@snack/shared": "*",
+
     "socket.io": "^4.8.1",
     "tsx": "^4.20.3"
   },

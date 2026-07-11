@@ -15,7 +15,7 @@ import {
 } from "./constants";
 import { headToHead, hitsBody, hitsSelf, isOutsideArena, findFoodHit } from "./collision";
 import { cullFoodOutside, ensureFoodCount, initialFoodFill, revalueFood } from "./food";
-import type { GameEvent, GameState, Player, PlayerInput, Vec2 } from "./types";
+import type { GameEvent, GameState, Player, PlayerInput, ScreenDir, Vec2 } from "./types";
 
 function buildInitialSegments(x: number, y: number, angle: number, length: number): Vec2[] {
   const segs: Vec2[] = [];
@@ -50,7 +50,8 @@ export function createPlayer(
     y,
     angle,
     turnVelocity: 0,
-    turnInput: 0,
+    aimAngle: null,
+    steerGain: 1,
     segments: buildInitialSegments(x, y, angle, INITIAL_LENGTH),
     pendingGrow: 0,
     alive: true,
@@ -84,23 +85,69 @@ export function createLocalGame(playerName = "You", seed = Date.now()): GameStat
   return state;
 }
 
-function clampTurn(t: number): number {
-  if (!Number.isFinite(t)) return 0;
-  return Math.max(-TURN_INPUT_MAX, Math.min(TURN_INPUT_MAX, t));
+function clampGain(g: number): number {
+  if (!Number.isFinite(g)) return 1;
+  return Math.max(0.5, Math.min(TURN_INPUT_MAX, g));
+}
+
+/** Shortest signed angle from `from` to `to` in (-π, π]. */
+function angleDelta(from: number, to: number): number {
+  let d = to - from;
+  d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  return d;
+}
+
+/**
+ * Screen cardinal → world heading.
+ * World/canvas: +x right, +y down.
+ */
+export function screenDirToAngle(dir: ScreenDir): number {
+  switch (dir) {
+    case "right":
+      return 0;
+    case "down":
+      return Math.PI / 2;
+    case "left":
+      return Math.PI;
+    case "up":
+      return -Math.PI / 2;
+  }
 }
 
 export function applyInputs(state: GameState, inputs: PlayerInput[]): void {
-  const byId = new Map(inputs.map((i) => [i.playerId, i.turn]));
+  const byId = new Map(inputs.map((i) => [i.playerId, i]));
   for (const p of state.players) {
     if (!p.alive) continue;
-    const t = byId.get(p.id);
-    if (t !== undefined) p.turnInput = clampTurn(t);
+    const inp = byId.get(p.id);
+    if (!inp) continue;
+    if (inp.aim === null) {
+      p.aimAngle = null;
+    } else if (typeof inp.aim === "number" && Number.isFinite(inp.aim)) {
+      p.aimAngle = inp.aim;
+    }
+    if (inp.gain !== undefined) p.steerGain = clampGain(inp.gain);
   }
 }
 
 function movePlayer(p: Player, dt: number): void {
-  // Smooth turn inertia toward input
-  const target = p.turnInput;
+  // Turn toward screen aim (cardinal heading), or decay turn when released
+  let target = 0;
+  if (p.aimAngle != null && Number.isFinite(p.aimAngle)) {
+    const err = angleDelta(p.angle, p.aimAngle);
+    const gain = clampGain(p.steerGain);
+    const abs = Math.abs(err);
+    if (abs > 0.04) {
+      // Full aggressiveness until close, then ease in
+      const mag = abs < 0.35 ? Math.min(gain, abs * 3.2) : gain;
+      target = Math.sign(err) * Math.min(TURN_INPUT_MAX, mag);
+    } else {
+      // Snap onto aim when nearly aligned
+      p.angle = p.aimAngle;
+      target = 0;
+      p.turnVelocity *= 0.5;
+    }
+  }
+
   p.turnVelocity += (target - p.turnVelocity) * Math.min(1, TURN_SMOOTHING * dt);
   p.angle += p.turnVelocity * TURN_RATE * dt;
 

@@ -9,6 +9,9 @@ export type Food = {
   value: number;
 };
 
+/** Screen-space cardinal directions (world: +x right, +y down). */
+export type ScreenDir = "up" | "down" | "left" | "right";
+
 export type Player = {
   id: string;
   name: string;
@@ -17,10 +20,15 @@ export type Player = {
   x: number;
   y: number;
   angle: number;
-  /** Smoothed turn intent (blended toward turnInput) */
+  /** Smoothed turn rate toward aim */
   turnVelocity: number;
-  /** Desired turn from input — typically in [-sensitivity, +sensitivity] */
-  turnInput: number;
+  /**
+   * Desired world heading (radians), or null when not steering.
+   * World/canvas: 0 = right, π/2 = down, π = left, -π/2 = up.
+   */
+  aimAngle: number | null;
+  /** How hard to turn toward aim (client sensitivity, ~0.5–2) */
+  steerGain: number;
   segments: Vec2[];
   pendingGrow: number;
   alive: boolean;
@@ -49,8 +57,10 @@ export type GameState = {
 
 export type PlayerInput = {
   playerId: string;
-  /** Steer amount: negative = left, positive = right (scaled by client sensitivity) */
-  turn: number;
+  /** Desired world heading (radians), or null to coast straight */
+  aim: number | null;
+  /** Turn aggression / sensitivity (optional, default 1) */
+  gain?: number;
 };
 
 export type GameSnapshot = {

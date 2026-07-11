@@ -27,7 +27,8 @@ export type ClientToServerEvents = {
   "room:start": (cb?: (res: { ok: boolean; error?: string }) => void) => void;
   "room:playAgain": (cb?: (res: { ok: boolean; error?: string }) => void) => void;
   "room:leave": () => void;
-  input: (payload: { turn: number; seq?: number }) => void;
+  /** aim = world heading radians (screen cardinal), null = release / coast */
+  input: (payload: { aim: number | null; gain?: number; seq?: number }) => void;
 };
 
 /** Server → Client */

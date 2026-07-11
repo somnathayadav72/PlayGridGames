@@ -3,11 +3,22 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TURN_SENSITIVITY_DEFAULT } from "@snack/shared";
+import { GamePageEnter } from "@/components/GamePageEnter";
 import { Navbar } from "@/components/Navbar";
+import { RulesAccordion } from "@/components/RulesAccordion";
 import { GameCanvas } from "@/games/snake/components/GameCanvas";
 import { MultiplayerGame } from "@/games/snake/components/MultiplayerGame";
 import { SensitivityControl } from "@/games/snake/components/SensitivityControl";
+import { formatScore, loadSoloScores } from "@/games/snake/lib/scores";
 import { loadSettings, saveSettings } from "@/games/snake/lib/settings";
+
+const SNAKE_RULES = [
+  "Aim 4 ways on screen (up/down/left/right) — or WASD / arrows / D-pad. Snake turns to face that side.",
+  "Turn sensitivity and solo best are saved on this device",
+  "Edge food is worth more — risk it near the void",
+  "Arena shrinks over time — last snake alive wins online",
+  "Solo practice works offline; online multiplayer needs a short connection first",
+];
 
 type Mode = "menu" | "solo" | "create" | "join";
 
@@ -17,13 +28,18 @@ export default function SnakeGamePage() {
   const [name, setName] = useState("You");
   const [joinCode, setJoinCode] = useState("");
   const [sensitivity, setSensitivity] = useState(TURN_SENSITIVITY_DEFAULT);
+  const [bestScore, setBestScore] = useState(0);
 
   useEffect(() => {
     setSensitivity(loadSettings().turnSensitivity);
+    setBestScore(loadSoloScores().bestScore);
   }, []);
 
   const toHub = () => router.push("/");
-  const toMenu = () => setMode("menu");
+  const toMenu = () => {
+    setBestScore(loadSoloScores().bestScore);
+    setMode("menu");
+  };
 
   if (mode === "solo") {
     return <GameCanvas playerName={name.trim() || "You"} onExit={toMenu} />;
@@ -51,8 +67,9 @@ export default function SnakeGamePage() {
   }
 
   return (
+    <GamePageEnter>
     <div className="flex min-h-dvh flex-col overflow-y-auto safe-pb">
-      <Navbar variant="game" showBack backHref="/" backLabel="Arena" />
+      <Navbar variant="game" showBack backHref="/" backLabel="Hub" />
       <main className="flex flex-1 items-center justify-center p-3 sm:p-6">
         <div className="modal-card">
           <p className="label">Shrinking Arena</p>
@@ -62,6 +79,18 @@ export default function SnakeGamePage() {
           <p className="mt-3 font-[family-name:var(--font-inter)] text-sm leading-relaxed text-white/65">
             Up to 4 players. Risk orbs near the void. Death feeds the arena. Survive the shrink.
           </p>
+
+          <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/8 px-4 py-3">
+            <div>
+              <p className="label text-[10px]">Solo best (this device)</p>
+              <p className="mt-0.5 font-[family-name:var(--font-inter)] text-xs text-white/45">
+                Offline practice only
+              </p>
+            </div>
+            <p className="score-num tabular-nums text-2xl leading-none text-[#FFE9A8]">
+              {formatScore(bestScore)}
+            </p>
+          </div>
 
           <label className="mt-6 block">
             <span className="label">Display name</span>
@@ -112,18 +141,14 @@ export default function SnakeGamePage() {
               Solo practice (offline)
             </button>
             <button type="button" className="btn-ghost w-full text-white/55" onClick={toHub}>
-              Back to Game Arena
+              Back to Play Grid Games
             </button>
           </div>
 
-          <ul className="mt-6 space-y-2 font-[family-name:var(--font-inter)] text-xs text-white/45">
-            <li>· Steer with ← → / A D, swipe, or on-screen buttons</li>
-            <li>· Turn sensitivity is saved on this device</li>
-            <li>· Edge food is worth more — risk it</li>
-            <li>· Multiplayer needs the game server on :3001</li>
-          </ul>
+          <RulesAccordion title="How to play" items={SNAKE_RULES} />
         </div>
       </main>
     </div>
+    </GamePageEnter>
   );
 }

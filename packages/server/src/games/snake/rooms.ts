@@ -4,6 +4,7 @@ import {
   MIN_PLAYERS_TO_START,
   TICK_DT,
   TURN_INPUT_MAX,
+  TURN_SENSITIVITY_DEFAULT,
   beginMatchFromLobby,
   createGameState,
   forceKill,
@@ -28,7 +29,10 @@ export type Seat = {
   colorIndex: number;
   socketId: string;
   connected: boolean;
-  turn: number;
+  /** Desired world heading, or null when released */
+  aim: number | null;
+  /** Client turn sensitivity */
+  gain: number;
 };
 
 export type Room = {
@@ -77,7 +81,8 @@ export function createRoom(
     colorIndex: 0,
     socketId,
     connected: true,
-    turn: 0,
+    aim: null,
+    gain: TURN_SENSITIVITY_DEFAULT,
   };
   const room: Room = {
     code,
@@ -116,7 +121,8 @@ export function joinRoom(
     colorIndex: nextColorIndex(room),
     socketId,
     connected: true,
-    turn: 0,
+    aim: null,
+    gain: TURN_SENSITIVITY_DEFAULT,
   };
   // If re-joining with same id, keep color
   const prev = room.seats.get(playerId);
@@ -171,10 +177,24 @@ export function destroyRoom(code: string): void {
   rooms.delete(code);
 }
 
-export function setTurn(room: Room, playerId: string, turn: number): void {
+export function setAim(
+  room: Room,
+  playerId: string,
+  aim: number | null,
+  gain?: number,
+): void {
   const seat = room.seats.get(playerId);
-  if (!seat || !Number.isFinite(turn)) return;
-  seat.turn = Math.max(-TURN_INPUT_MAX, Math.min(TURN_INPUT_MAX, turn));
+  if (!seat) return;
+  if (aim === null) {
+    seat.aim = null;
+  } else if (typeof aim === "number" && Number.isFinite(aim)) {
+    seat.aim = aim;
+  } else {
+    return;
+  }
+  if (typeof gain === "number" && Number.isFinite(gain)) {
+    seat.gain = Math.max(0.5, Math.min(TURN_INPUT_MAX, gain));
+  }
 }
 
 export function startMatch(room: Room, requesterId: string): { ok: boolean; error?: string } {
@@ -194,7 +214,10 @@ export function startMatch(room: Room, requesterId: string): { ok: boolean; erro
   );
   room.countdownLeft = COUNTDOWN_SEC;
   room.game.status = "countdown";
-  for (const s of room.seats.values()) s.turn = 0;
+  for (const s of room.seats.values()) {
+    s.aim = null;
+    s.gain = TURN_SENSITIVITY_DEFAULT;
+  }
   ensureTick(room);
   room.onRoomState(room);
   return { ok: true };
@@ -222,7 +245,10 @@ export function playAgain(room: Room, requesterId: string): { ok: boolean; error
     Date.now(),
   );
   room.countdownLeft = COUNTDOWN_SEC;
-  for (const s of room.seats.values()) s.turn = 0;
+  for (const s of room.seats.values()) {
+    s.aim = null;
+    s.gain = TURN_SENSITIVITY_DEFAULT;
+  }
   ensureTick(room);
   room.onRoomState(room);
   return { ok: true };
@@ -273,7 +299,7 @@ function tickRoom(room: Room): void {
   if (gameStatus(room.game) === "playing") {
     const inputs = [...room.seats.values()]
       .filter((s) => s.connected)
-      .map((s) => ({ playerId: s.id, turn: s.turn }));
+      .map((s) => ({ playerId: s.id, aim: s.aim, gain: s.gain }));
     step(room.game, inputs, TICK_DT);
     room.onBroadcast(room, toSnapshot(room.game));
     if (gameStatus(room.game) === "gameover") {

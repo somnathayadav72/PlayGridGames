@@ -1,6 +1,7 @@
 "use client";
 
 import { COLORS } from "@snack/shared";
+import { formatScore } from "@/games/snake/lib/scores";
 
 type Ranking = { id: string; name: string; score: number };
 
@@ -13,6 +14,9 @@ type Props = {
   youId?: string;
   isHost?: boolean;
   multiplayer?: boolean;
+  /** Solo offline best on this device */
+  bestScore?: number;
+  isNewBest?: boolean;
 };
 
 export function GameOverCard({
@@ -24,6 +28,8 @@ export function GameOverCard({
   youId,
   isHost,
   multiplayer,
+  bestScore,
+  isNewBest,
 }: Props) {
   const youWon = winnerId && youId && winnerId === youId;
 
@@ -32,7 +38,7 @@ export function GameOverCard({
       <div className="modal-card max-h-[min(90dvh,520px)] overflow-y-auto text-center">
         <p className="label mb-2">Match over</p>
         <h2 className="font-[family-name:var(--font-space)] text-3xl tracking-tight text-white sm:text-4xl">
-          {multiplayer ? (youWon ? "Victory" : "Game Over") : "Game Over"}
+          {multiplayer ? (youWon ? "Victory" : "Game Over") : isNewBest ? "New best!" : "Game Over"}
         </h2>
 
         {rankings && rankings.length > 0 ? (
@@ -54,7 +60,7 @@ export function GameOverCard({
                     className="font-[family-name:var(--font-space)] tabular-nums"
                     style={{ color: COLORS.food }}
                   >
-                    {Number.isInteger(r.score) ? r.score : r.score.toFixed(1)}
+                    {formatScore(r.score)}
                   </span>
                 </li>
               );
@@ -65,9 +71,21 @@ export function GameOverCard({
             <p className="mt-4 font-[family-name:var(--font-inter)] text-sm text-white/60">
               Final score
             </p>
-            <p className="score-num mt-1 tabular-nums text-[48px]">
-              {Number.isInteger(score) ? score : score.toFixed(1)}
-            </p>
+            <p className="score-num mt-1 tabular-nums text-[48px]">{formatScore(score)}</p>
+            {typeof bestScore === "number" && (
+              <p className="mt-3 font-[family-name:var(--font-inter)] text-sm text-white/55">
+                {isNewBest ? (
+                  <span style={{ color: COLORS.food }}>Personal best on this device</span>
+                ) : (
+                  <>
+                    Best on this device:{" "}
+                    <span className="font-[family-name:var(--font-space)] tabular-nums text-white/80">
+                      {formatScore(bestScore)}
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
           </>
         )}
 

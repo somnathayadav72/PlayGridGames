@@ -1,12 +1,60 @@
-import Link from "next/link";
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import type { GameEntry } from "@/lib/games-registry";
 
 type Props = {
   game: GameEntry;
 };
 
+const LAUNCH_MS = 720;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function GameCard({ game }: Props) {
+  const router = useRouter();
   const live = game.status === "live";
+  const [launching, setLaunching] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const href = `/games/${game.slug}`;
+
+  useEffect(() => {
+    setMounted(true);
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (live) router.prefetch(href);
+  }, [live, href, router]);
+
+  const launch = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (!live || launching) return;
+      // Allow open in new tab / modified click without animation hijack
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+
+      if (prefersReducedMotion()) {
+        router.push(href);
+        return;
+      }
+
+      setLaunching(true);
+      timerRef.current = setTimeout(() => {
+        router.push(href);
+      }, LAUNCH_MS);
+    },
+    [live, launching, href, router],
+  );
+
   const inner = (
     <>
       <div
@@ -15,17 +63,16 @@ export function GameCard({ game }: Props) {
         }`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={game.thumbnail}
-          alt=""
-          className="h-full w-full object-cover"
-        />
+        <img src={game.thumbnail} alt="" className="h-full w-full object-cover" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
             background: `linear-gradient(180deg, transparent 40%, ${game.accentColor}55)`,
           }}
         />
+        {live && (
+          <div className="pointer-events-none absolute inset-0 game-card-shine" aria-hidden />
+        )}
       </div>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
@@ -76,12 +123,45 @@ export function GameCard({ game }: Props) {
   }
 
   return (
-    <Link
-      href={`/games/${game.slug}`}
-      className="game-card group flex flex-col"
-      style={{ ["--card-accent" as string]: game.accentColor }}
-    >
-      {inner}
-    </Link>
+    <>
+      <a
+        href={href}
+        className={`game-card group flex flex-col ${launching ? "game-card--launching" : ""}`}
+        style={{ ["--card-accent" as string]: game.accentColor }}
+        onClick={launch}
+        aria-busy={launching}
+      >
+        {inner}
+      </a>
+
+      {mounted &&
+        launching &&
+        createPortal(
+          <div
+            className="game-launch-overlay"
+            style={{ ["--launch-accent" as string]: game.accentColor }}
+            role="status"
+            aria-live="polite"
+            aria-label={`Opening ${game.title}`}
+          >
+            <div className="game-launch-burst" aria-hidden />
+            <div className="game-launch-ring" aria-hidden />
+            <div className="game-launch-ring game-launch-ring--delay" aria-hidden />
+            <div className="game-launch-panel">
+              <div className="game-launch-thumb">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={game.thumbnail} alt="" />
+              </div>
+              <p className="game-launch-kicker">Entering arena</p>
+              <h2 className="game-launch-title">{game.title}</h2>
+              <p className="game-launch-tag">{game.tagline}</p>
+              <div className="game-launch-bar" aria-hidden>
+                <span />
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }

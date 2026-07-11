@@ -5,3 +5,4 @@ export * from "./rules";
 export * from "./protocol";
 export * from "./rng";
 export * from "./roomCode";
+export * from "./ai";

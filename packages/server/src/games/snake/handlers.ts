@@ -7,7 +7,7 @@ import {
   leaveRoom,
   playAgain,
   publicRoomState,
-  setTurn,
+  setAim,
   startMatch,
   type Room,
 } from "./rooms";
@@ -129,8 +129,14 @@ export function registerSnakeNamespace(nsp: Namespace): void {
       if (!data.roomCode) return;
       const room = getRoom(data.roomCode);
       if (!room) return;
-      const t = payload?.turn;
-      if (typeof t === "number" && Number.isFinite(t)) setTurn(room, data.playerId, t);
+      const aim = payload?.aim;
+      if (aim === null) {
+        setAim(room, data.playerId, null, payload?.gain);
+        return;
+      }
+      if (typeof aim === "number" && Number.isFinite(aim)) {
+        setAim(room, data.playerId, aim, payload?.gain);
+      }
     });
 
     socket.on("disconnect", () => {

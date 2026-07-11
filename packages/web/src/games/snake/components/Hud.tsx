@@ -75,11 +75,13 @@ export function Hud({ score, timeToShrink, arenaRadius, alive, status, players }
         <div className="mt-0.5 font-[family-name:var(--font-space)] text-sm tracking-wide text-white/90 sm:mt-1 sm:text-lg">
           {status === "gameover"
             ? "Ended"
-            : status === "countdown"
-              ? "Ready"
-              : alive
-                ? "Alive"
-                : "Down"}
+            : status === "paused"
+              ? "Paused"
+              : status === "countdown"
+                ? "Ready"
+                : alive
+                  ? "Alive"
+                  : "Down"}
         </div>
       </div>
     </div>

@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@game-arena/ludo-shared": "*",
+    "@game-arena/pong-shared": "*",
+    "@game-arena/ttt-shared": "*",
+    "@game-arena/wave-shared": "*",
     "@snack/shared": "*",
     "next": "16.2.10",
     "react": "19.2.4",

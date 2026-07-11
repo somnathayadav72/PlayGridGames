@@ -1,51 +1,89 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
+import type { ScreenDir } from "@/games/snake/lib/input";
 
 type Props = {
-  onLeft: (down: boolean) => void;
-  onRight: (down: boolean) => void;
+  onDir: (dir: ScreenDir | null) => void;
 };
 
 function bindHold(
   e: ReactPointerEvent<HTMLButtonElement>,
-  setDown: (down: boolean) => void,
+  dir: ScreenDir,
+  onDir: (dir: ScreenDir | null) => void,
 ) {
   e.preventDefault();
+  e.stopPropagation();
   e.currentTarget.setPointerCapture(e.pointerId);
-  setDown(true);
+  onDir(dir);
 }
 
-export function MobileControls({ onLeft, onRight }: Props) {
+function ArrowIcon({ dir }: { dir: ScreenDir }) {
+  const rot =
+    dir === "up" ? "-90deg" : dir === "down" ? "90deg" : dir === "left" ? "180deg" : "0deg";
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      className="pointer-events-none"
+      style={{ transform: `rotate(${rot})` }}
+    >
+      <path
+        d="M9 6l6 6-6 6"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+const btnClass =
+  "touch-game-btn flex h-12 w-12 items-center justify-center rounded-2xl bg-white/14 text-white shadow-[0_8px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm active:bg-white/25 sm:h-14 sm:w-14";
+
+export function MobileControls({ onDir }: Props) {
+  const release = () => onDir(null);
+
+  const btn = (dir: ScreenDir, label: string, extraClass = "") => (
+    <button
+      type="button"
+      className={`${btnClass} ${extraClass}`}
+      onPointerDown={(e) => bindHold(e, dir, onDir)}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+      onContextMenu={(e) => e.preventDefault()}
+      aria-label={label}
+    >
+      <ArrowIcon dir={dir} />
+    </button>
+  );
+
   return (
     <div
-      className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex justify-between gap-4 px-4 sm:justify-center sm:gap-10 sm:px-6"
+      className="touch-game-controls pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex justify-center px-4"
       style={{
-        paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))",
+        paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
       }}
+      onContextMenu={(e) => e.preventDefault()}
     >
-      <button
-        type="button"
-        className="flex h-14 w-14 select-none items-center justify-center rounded-2xl bg-white/14 text-2xl text-white shadow-[0_8px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm active:bg-white/25 sm:h-16 sm:w-16"
-        onPointerDown={(e) => bindHold(e, onLeft)}
-        onPointerUp={() => onLeft(false)}
-        onPointerCancel={() => onLeft(false)}
-        onLostPointerCapture={() => onLeft(false)}
-        aria-label="Turn left"
-      >
-        ←
-      </button>
-      <button
-        type="button"
-        className="flex h-14 w-14 select-none items-center justify-center rounded-2xl bg-white/14 text-2xl text-white shadow-[0_8px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm active:bg-white/25 sm:h-16 sm:w-16"
-        onPointerDown={(e) => bindHold(e, onRight)}
-        onPointerUp={() => onRight(false)}
-        onPointerCancel={() => onRight(false)}
-        onLostPointerCapture={() => onRight(false)}
-        aria-label="Turn right"
-      >
-        →
-      </button>
+      <div className="grid grid-cols-3 grid-rows-3 gap-1.5 sm:gap-2">
+        <span />
+        {btn("up", "Aim up")}
+        <span />
+        {btn("left", "Aim left")}
+        <span className="flex items-center justify-center">
+          <span className="h-2 w-2 rounded-full bg-white/20" aria-hidden />
+        </span>
+        {btn("right", "Aim right")}
+        <span />
+        {btn("down", "Aim down")}
+        <span />
+      </div>
     </div>
   );
 }

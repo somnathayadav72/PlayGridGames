@@ -97,7 +97,7 @@ export function LudoGame({
                   ? (res && "error" in res ? res.error : "Session expired — join again")
                   : res && "error" in res
                     ? res.error
-                    : "Join failed",
+                    : "Couldn’t join. Check the code and try again.",
               );
               return;
             }
@@ -108,7 +108,7 @@ export function LudoGame({
       } else {
         s.emit("room:create", { name: playerName, playerId: storedId ?? undefined }, (res) => {
           if (!res?.ok) {
-            setError(res && "error" in res ? res.error : "Create failed");
+            setError(res && "error" in res ? res.error : "Couldn’t create the room. Try again.");
             return;
           }
           setPlayerId(res.playerId);
@@ -314,15 +314,23 @@ export function LudoGame({
         <Navbar variant="game" showBack backHref="/games/ludo" backLabel="Menu" />
         <main className="flex flex-1 items-center justify-center p-3 sm:p-6">
           {!connected && !error ? (
-            <div className="modal-card text-center text-white/70">
-              {resuming ? "Reconnecting to your game…" : "Connecting…"}
+            <div className="modal-card text-center">
+              <p className="font-[family-name:var(--font-space)] text-lg text-white">
+                {resuming ? "Rejoining your game…" : "Getting you into the arena…"}
+              </p>
+              <p className="mt-2 font-[family-name:var(--font-inter)] text-sm text-white/55">
+                {resuming
+                  ? "Hold on — we’re putting you back at the table."
+                  : "This can take a few seconds if the lobby is waking up. Hang tight."}
+              </p>
             </div>
           ) : error && !room ? (
             <div className="modal-card text-center">
-              <p className="text-[#E85D75]">{error}</p>
+              <p className="font-[family-name:var(--font-space)] text-lg text-white">Couldn’t connect</p>
+              <p className="mt-2 font-[family-name:var(--font-inter)] text-sm text-[#E85D75]">{error}</p>
               {resuming && (
-                <p className="mt-2 text-xs text-white/45">
-                  Room may have expired after being empty too long.
+                <p className="mt-2 font-[family-name:var(--font-inter)] text-xs text-white/45">
+                  The room may have closed after everyone left. Start a new one from the menu.
                 </p>
               )}
               <button type="button" className="btn-primary mt-4 w-full" onClick={onLeave}>
@@ -510,7 +518,7 @@ export function LudoGame({
           href="/"
           className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 font-[family-name:var(--font-inter)] text-[11px] text-white/80 backdrop-blur-md hover:bg-white/16"
         >
-          ← Arena
+          ← Hub
         </Link>
 
         <div

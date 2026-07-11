@@ -115,6 +115,10 @@ export function LudoBoard({
       return;
     }
 
+    // Place immediately on first cell so we never flash the final static token
+    const startPt = cellCenter(unique[0]);
+    if (startPt) setAnimPos(startPt);
+
     const stepMs = 140;
     const total = Math.max(1, (unique.length - 1) * stepMs);
     const t0 = performance.now();
@@ -341,7 +345,9 @@ export function LudoBoard({
 
       {players.flatMap((p) =>
         p.tokens.map((t) => {
-          if (anim?.tokenId === t.id && animPos) return null; // drawn as anim layer
+          // Hide static token for the whole animation (not only once animPos exists),
+          // otherwise one frame flashes the final cell before the path tween starts.
+          if (anim?.tokenId === t.id) return null;
           const cell = tokenCell(p, t);
           if (!cell) return null;
           const same = players

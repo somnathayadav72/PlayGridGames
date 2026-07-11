@@ -31,7 +31,15 @@ import { Hud } from "@/games/snake/components/Hud";
 import { GameOverCard } from "@/games/snake/components/GameOverCard";
 import { MobileControls } from "@/games/snake/components/MobileControls";
 import { SettingsButton, useTurnSensitivity } from "@/games/snake/components/SettingsButton";
-import { attachSwipe, scaleTurn, turnFromKeysScaled } from "@/games/snake/lib/input";
+import {
+  aimFromDir,
+  attachScreenAim,
+  clampSensitivity,
+  dirFromState,
+  emptyDirState,
+  type ScreenDir,
+} from "@/games/snake/lib/input";
+import { loadSoloScores, recordSoloGame } from "@/games/snake/lib/scores";
 import { sfxDeath, sfxEat, sfxShrink } from "@/games/snake/lib/sfx";
 
 type Props = {
@@ -43,8 +51,11 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<GameState>(createLocalGame(playerName));
-  const turnRef = useRef(0);
-  const keysRef = useRef({ left: false, right: false });
+  /** Merged aim heading (radians) or null */
+  const aimRef = useRef<number | null>(null);
+  const keysRef = useRef(emptyDirState());
+  const screenDirRef = useRef<ScreenDir | null>(null);
+  const padDirRef = useRef<ScreenDir | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const trailsRef = useRef<TrailParticle[]>([]);
   const trailAccRef = useRef(0);
@@ -64,30 +75,76 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
     displayScore: 0,
     timeToShrink: 20,
     arenaRadius: ARENA_RADIUS_INITIAL,
-    status: "playing" as GameState["status"],
+    status: "playing" as GameState["status"] | "paused",
     alive: true,
   });
   const [gameOver, setGameOver] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [bestScore, setBestScore] = useState(0);
+  const [isNewBest, setIsNewBest] = useState(false);
+  const scoredRunRef = useRef(false);
+  const pausedRef = useRef(false);
+  /** Settings sheet open — freeze sim without full pause UI */
+  const settingsHoldRef = useRef(false);
+  const gameOverRef = useRef(false);
 
-  const recomputeTurn = useCallback(() => {
-    turnRef.current = turnFromKeysScaled(
-      keysRef.current.left,
-      keysRef.current.right,
-      sensitivityRef.current,
-    );
+  useEffect(() => {
+    setBestScore(loadSoloScores().bestScore);
+  }, []);
+
+  const clearSteer = useCallback(() => {
+    keysRef.current = emptyDirState();
+    screenDirRef.current = null;
+    padDirRef.current = null;
+    aimRef.current = null;
+  }, []);
+
+  const setPausedState = useCallback(
+    (next: boolean) => {
+      if (gameOverRef.current) return;
+      if (stateRef.current.status !== "playing") return;
+      pausedRef.current = next;
+      setPaused(next);
+      if (next) {
+        clearSteer();
+        lastTsRef.current = 0; // avoid huge dt on resume
+        accumRef.current = 0;
+      } else {
+        lastTsRef.current = 0;
+      }
+    },
+    [clearSteer],
+  );
+
+  const recomputeAim = useCallback(() => {
+    if (pausedRef.current) {
+      aimRef.current = null;
+      return;
+    }
+    const dir = dirFromState(keysRef.current) ?? screenDirRef.current ?? padDirRef.current;
+    aimRef.current = aimFromDir(dir);
   }, []);
 
   const restart = useCallback(() => {
     stateRef.current = createLocalGame(playerName);
     particlesRef.current = [];
     trailsRef.current = [];
-    turnRef.current = 0;
-    keysRef.current = { left: false, right: false };
+    aimRef.current = null;
+    keysRef.current = emptyDirState();
+    screenDirRef.current = null;
+    padDirRef.current = null;
     vignetteRef.current = 0;
     shakeRef.current = 0;
     displayScoreRef.current = 0;
     accumRef.current = 0;
+    scoredRunRef.current = false;
+    pausedRef.current = false;
+    gameOverRef.current = false;
+    lastTsRef.current = 0;
+    setIsNewBest(false);
+    setBestScore(loadSoloScores().bestScore);
     setGameOver(false);
+    setPaused(false);
     setHud({
       score: 0,
       displayScore: 0,
@@ -98,13 +155,46 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
     });
   }, [playerName]);
 
-  // Re-apply turn when sensitivity changes while keys are held
+  // Auto-pause when leaving the tab / app (iPhone home, switch apps, other tab)
   useEffect(() => {
-    recomputeTurn();
-  }, [sensitivity, recomputeTurn]);
+    const onVisibility = () => {
+      if (document.hidden && !gameOverRef.current && stateRef.current.status === "playing") {
+        setPausedState(true);
+      }
+    };
+    const onPageHide = () => {
+      if (!gameOverRef.current && stateRef.current.status === "playing") {
+        setPausedState(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [setPausedState]);
+
+  useEffect(() => {
+    recomputeAim();
+  }, [sensitivity, recomputeAim]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent, down: boolean) => {
+      if (down && (e.code === "Escape" || e.code === "KeyP")) {
+        if (stateRef.current.status === "playing" && !gameOverRef.current) {
+          e.preventDefault();
+          setPausedState(!pausedRef.current);
+        }
+        return;
+      }
+      if (pausedRef.current) {
+        if (down && (e.code === "Space" || e.code === "Enter") && stateRef.current.status === "playing") {
+          e.preventDefault();
+          setPausedState(false);
+        }
+        return;
+      }
       if (e.code === "ArrowLeft" || e.code === "KeyA") {
         keysRef.current.left = down;
         e.preventDefault();
@@ -113,10 +203,18 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
         keysRef.current.right = down;
         e.preventDefault();
       }
+      if (e.code === "ArrowUp" || e.code === "KeyW") {
+        keysRef.current.up = down;
+        e.preventDefault();
+      }
+      if (e.code === "ArrowDown" || e.code === "KeyS") {
+        keysRef.current.down = down;
+        e.preventDefault();
+      }
       if (down && (e.code === "Space" || e.code === "Enter") && stateRef.current.status === "gameover") {
         restart();
       }
-      recomputeTurn();
+      recomputeAim();
     };
     const kd = (e: KeyboardEvent) => onKey(e, true);
     const ku = (e: KeyboardEvent) => onKey(e, false);
@@ -124,18 +222,25 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
     window.addEventListener("keyup", ku);
 
     const wrap = wrapRef.current;
-    const detachSwipe = wrap
-      ? attachSwipe(wrap, (dir) => {
-          turnRef.current = scaleTurn(dir, sensitivityRef.current);
-        })
+    const detachScreen = wrap
+      ? attachScreenAim(
+          wrap,
+          (dir) => {
+            screenDirRef.current = dir;
+            recomputeAim();
+          },
+          {
+            isBlocked: () => pausedRef.current || gameOverRef.current,
+          },
+        )
       : () => {};
 
     return () => {
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
-      detachSwipe();
+      detachScreen();
     };
-  }, [restart, recomputeTurn]);
+  }, [restart, recomputeAim, setPausedState]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -173,12 +278,23 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
           vignetteRef.current = 1;
           sfxShrink();
         } else if (ev.type === "gameover") {
+          if (!scoredRunRef.current) {
+            scoredRunRef.current = true;
+            const finalScore = state.players[0]?.score ?? 0;
+            const result = recordSoloGame(finalScore);
+            setBestScore(result.bestScore);
+            setIsNewBest(result.isNewBest);
+          }
+          gameOverRef.current = true;
+          pausedRef.current = false;
+          setPaused(false);
           setGameOver(true);
         }
       }
     };
 
     const frame = (ts: number) => {
+      const isPaused = pausedRef.current || settingsHoldRef.current;
       if (!lastTsRef.current) lastTsRef.current = ts;
       let frameDt = (ts - lastTsRef.current) / 1000;
       lastTsRef.current = ts;
@@ -186,32 +302,42 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
 
       const state = stateRef.current;
 
-      // Fixed-step sim at TICK_DT while playing
-      if (state.status === "playing") {
+      // Fixed-step sim at TICK_DT while playing (frozen while paused)
+      if (state.status === "playing" && !isPaused) {
         accumRef.current += frameDt;
         while (accumRef.current >= TICK_DT) {
-          const events = step(state, [{ playerId: "local", turn: turnRef.current }], TICK_DT);
+          const events = step(
+            state,
+            [
+              {
+                playerId: "local",
+                aim: aimRef.current,
+                gain: clampSensitivity(sensitivityRef.current),
+              },
+            ],
+            TICK_DT,
+          );
           handleEvents(events, state);
           accumRef.current -= TICK_DT;
         }
       }
 
-      // Score tween
+      // Score tween / FX only when not paused
       const targetScore = state.players[0]?.score ?? 0;
-      displayScoreRef.current += (targetScore - displayScoreRef.current) * Math.min(1, frameDt * 8);
-      if (Math.abs(targetScore - displayScoreRef.current) < 0.05) {
-        displayScoreRef.current = targetScore;
+      if (!isPaused) {
+        displayScoreRef.current += (targetScore - displayScoreRef.current) * Math.min(1, frameDt * 8);
+        if (Math.abs(targetScore - displayScoreRef.current) < 0.05) {
+          displayScoreRef.current = targetScore;
+        }
+        vignetteRef.current = Math.max(0, vignetteRef.current - frameDt / 0.3);
+        shakeRef.current = Math.max(0, shakeRef.current - frameDt * 2.5);
+        particlesRef.current = updateParticles(particlesRef.current, frameDt);
+        trailsRef.current = updateTrails(trailsRef.current, frameDt);
       }
-
-      vignetteRef.current = Math.max(0, vignetteRef.current - frameDt / 0.3);
-      shakeRef.current = Math.max(0, shakeRef.current - frameDt * 2.5);
-
-      particlesRef.current = updateParticles(particlesRef.current, frameDt);
-      trailsRef.current = updateTrails(trailsRef.current, frameDt);
 
       // Trail spawn
       const me = state.players[0];
-      if (me?.alive) {
+      if (me?.alive && !isPaused) {
         trailAccRef.current += frameDt;
         if (trailAccRef.current > 0.04) {
           trailAccRef.current = 0;
@@ -258,7 +384,7 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
           displayScore: displayScoreRef.current,
           timeToShrink: state.timeToShrink,
           arenaRadius: state.arenaRadius,
-          status: state.status,
+          status: isPaused ? "paused" : state.status,
           alive: me?.alive ?? false,
         });
       }
@@ -276,7 +402,12 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden">
-      <div ref={wrapRef} className="absolute inset-0 touch-none">
+      <div
+        ref={wrapRef}
+        className="absolute inset-0 touch-none select-none"
+        style={{ touchAction: "none", cursor: "crosshair" }}
+        aria-label="Game area. Press toward a screen edge to aim that direction."
+      >
         <canvas ref={canvasRef} className="block h-full w-full" />
       </div>
       <Hud
@@ -286,7 +417,20 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
         alive={hud.alive}
         status={hud.status}
       />
-      <SettingsButton sensitivity={sensitivity} onSensitivityChange={setSensitivity} />
+      <SettingsButton
+        sensitivity={sensitivity}
+        onSensitivityChange={setSensitivity}
+        onOpenChange={(open) => {
+          settingsHoldRef.current = open;
+          if (open) {
+            clearSteer();
+            lastTsRef.current = 0;
+            accumRef.current = 0;
+          } else {
+            lastTsRef.current = 0;
+          }
+        }}
+      />
       {onExit && (
         <button
           type="button"
@@ -296,19 +440,54 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
           Menu
         </button>
       )}
+      {!gameOver && !paused && (
+        <button
+          type="button"
+          className="pointer-events-auto absolute right-[3.25rem] top-[4.75rem] z-20 rounded-xl bg-white/12 px-2.5 py-1.5 font-[family-name:var(--font-inter)] text-[11px] text-white/80 shadow-[0_8px_24px_rgba(0,0,0,0.25)] backdrop-blur-md hover:bg-white/18 sm:right-[4.25rem] sm:top-24 sm:rounded-2xl sm:px-3 sm:py-2 sm:text-xs"
+          onClick={() => setPausedState(true)}
+          aria-label="Pause"
+        >
+          Pause
+        </button>
+      )}
       <MobileControls
-        onLeft={(d) => {
-          keysRef.current.left = d;
-          recomputeTurn();
-        }}
-        onRight={(d) => {
-          keysRef.current.right = d;
-          recomputeTurn();
+        onDir={(dir) => {
+          if (pausedRef.current) return;
+          padDirRef.current = dir;
+          recomputeAim();
         }}
       />
+      {paused && !gameOver && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#1A0F1F]/45 p-3 backdrop-blur-[3px] safe-pb sm:p-4">
+          <div className="modal-card text-center">
+            <p className="label mb-2">Solo practice</p>
+            <h2 className="font-[family-name:var(--font-space)] text-3xl tracking-tight text-white sm:text-4xl">
+              Paused
+            </h2>
+            <p className="mt-3 font-[family-name:var(--font-inter)] text-sm text-white/60">
+              Game freezes when you leave this tab or app. Score is safe.
+            </p>
+            <div className="mt-6 flex flex-col gap-2">
+              <button type="button" className="btn-primary w-full" onClick={() => setPausedState(false)}>
+                Resume
+              </button>
+              {onExit && (
+                <button type="button" className="btn-ghost w-full" onClick={onExit}>
+                  Menu
+                </button>
+              )}
+              <p className="mt-1 font-[family-name:var(--font-inter)] text-xs text-white/40">
+                Esc / P to toggle · Space to resume
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       {gameOver && (
         <GameOverCard
           score={hud.score}
+          bestScore={bestScore}
+          isNewBest={isNewBest}
           onRestart={restart}
           onLeave={onExit}
         />
@@ -317,7 +496,7 @@ export function GameCanvas({ playerName = "You", onExit }: Props) {
         className="pointer-events-none absolute left-1/2 z-10 hidden -translate-x-1/2 text-center text-sm text-white/55 font-[family-name:var(--font-inter)] sm:block"
         style={{ bottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
       >
-        ← → / A D / swipe · ⚙ sensitivity
+        Aim with screen / WASD / arrows · Esc pause
       </div>
     </div>
   );

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1c2418"/>
+      <stop offset="100%" stop-color="#121410"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <!-- ground grid -->
+  <g stroke="#7CB342" stroke-opacity="0.12" stroke-width="1">
+    <line x1="0" y1="280" x2="640" y2="280"/>
+    <line x1="0" y1="320" x2="640" y2="320"/>
+    <line x1="80" y1="250" x2="80" y2="360"/><line x1="160" y1="250" x2="160" y2="360"/>
+    <line x1="240" y1="250" x2="240" y2="360"/><line x1="320" y1="250" x2="320" y2="360"/>
+    <line x1="400" y1="250" x2="400" y2="360"/><line x1="480" y1="250" x2="480" y2="360"/>
+    <line x1="560" y1="250" x2="560" y2="360"/>
+  </g>
+  <!-- blocks -->
+  <rect x="280" y="200" width="40" height="40" rx="4" fill="#5D4E37" opacity="0.8"/>
+  <rect x="320" y="160" width="40" height="40" rx="4" fill="#5D4E37" opacity="0.65"/>
+  <rect x="360" y="200" width="40" height="40" rx="4" fill="#5D4E37" opacity="0.8"/>
+  <!-- tanks -->
+  <g transform="translate(140 250)">
+    <rect x="0" y="20" width="70" height="28" rx="6" fill="#F2A65A"/>
+    <rect x="15" y="8" width="40" height="20" rx="4" fill="#E8953F"/>
+    <rect x="50" y="14" width="36" height="6" rx="2" fill="#FFE9A8"/>
+    <circle cx="18" cy="50" r="8" fill="#3B1F3D"/><circle cx="52" cy="50" r="8" fill="#3B1F3D"/>
+  </g>
+  <g transform="translate(430 230)">
+    <rect x="0" y="20" width="70" height="28" rx="6" fill="#5FD9C6"/>
+    <rect x="15" y="8" width="40" height="20" rx="4" fill="#3EC4B0"/>
+    <rect x="-16" y="14" width="36" height="6" rx="2" fill="#B8FFF3"/>
+    <circle cx="18" cy="50" r="8" fill="#1A0F1F"/><circle cx="52" cy="50" r="8" fill="#1A0F1F"/>
+  </g>
+  <!-- shot -->
+  <circle cx="310" cy="200" r="5" fill="#FFE9A8"/>
+  <circle cx="340" cy="185" r="3" fill="#FFE9A8" opacity="0.6"/>
+</svg>

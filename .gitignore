@@ -7,3 +7,13 @@ dist
 .env.local
 .turbo
 coverage
+
+# Local agent / design context — keep private (not pushed)
+README.md
+**/README.md
+CLAUDE.md
+**/CLAUDE.md
+AGENTS.md
+**/AGENTS.md
+DESIGN.md
+**/DESIGN.md

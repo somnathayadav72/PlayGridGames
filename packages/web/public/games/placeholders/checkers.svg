@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a1830"/>
+      <stop offset="100%" stop-color="#15101c"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect x="170" y="70" width="300" height="260" rx="12" fill="#1a1020" stroke="#F2A65A" stroke-opacity="0.35"/>
+  <!-- 4x4 sample board -->
+  <g>
+    <rect x="185" y="85" width="60" height="55" fill="#3B1F3D"/><rect x="245" y="85" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/>
+    <rect x="305" y="85" width="60" height="55" fill="#3B1F3D"/><rect x="365" y="85" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/>
+    <rect x="185" y="140" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/><rect x="245" y="140" width="60" height="55" fill="#3B1F3D"/>
+    <rect x="305" y="140" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/><rect x="365" y="140" width="60" height="55" fill="#3B1F3D"/>
+    <rect x="185" y="195" width="60" height="55" fill="#3B1F3D"/><rect x="245" y="195" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/>
+    <rect x="305" y="195" width="60" height="55" fill="#3B1F3D"/><rect x="365" y="195" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/>
+    <rect x="185" y="250" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/><rect x="245" y="250" width="60" height="55" fill="#3B1F3D"/>
+    <rect x="305" y="250" width="60" height="55" fill="#B5502E" fill-opacity="0.55"/><rect x="365" y="250" width="60" height="55" fill="#3B1F3D"/>
+  </g>
+  <circle cx="215" cy="112" r="16" fill="#FFE9A8"/><circle cx="335" cy="112" r="16" fill="#FFE9A8"/>
+  <circle cx="275" cy="168" r="16" fill="#5FD9C6"/><circle cx="395" cy="168" r="16" fill="#5FD9C6"/>
+  <circle cx="215" cy="278" r="16" fill="#5FD9C6"/><circle cx="335" cy="278" r="16" fill="#FFE9A8"/>
+</svg>

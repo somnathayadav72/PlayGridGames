@@ -1,5 +1,5 @@
 {
-  "name": "game-arena",
+  "name": "play-grid-games",
   "private": true,
   "workspaces": [
     "packages/*"

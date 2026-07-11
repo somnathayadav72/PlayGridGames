@@ -27,7 +27,14 @@ import {
 } from "@/games/snake/lib/render/trails";
 import { pushSnapshot, sampleSnapshot, type SnapshotBuf } from "@/games/snake/lib/interpolate";
 import { getSocket } from "@/games/snake/lib/socket";
-import { attachSwipe, scaleTurn, turnFromKeysScaled } from "@/games/snake/lib/input";
+import {
+  aimFromDir,
+  attachScreenAim,
+  clampSensitivity,
+  dirFromState,
+  emptyDirState,
+  type ScreenDir,
+} from "@/games/snake/lib/input";
 import { sfxCountdown, sfxDeath, sfxEat, sfxShrink, toggleMute, isMuted } from "@/games/snake/lib/sfx";
 import { Hud } from "@/games/snake/components/Hud";
 import { GameOverCard } from "@/games/snake/components/GameOverCard";
@@ -46,8 +53,10 @@ type Props = {
 export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const turnRef = useRef(0);
-  const keysRef = useRef({ left: false, right: false });
+  const aimRef = useRef<number | null>(null);
+  const keysRef = useRef(emptyDirState());
+  const screenDirRef = useRef<ScreenDir | null>(null);
+  const padDirRef = useRef<ScreenDir | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const trailsRef = useRef<TrailParticle[]>([]);
   const trailAccRef = useRef(0);
@@ -82,22 +91,22 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
   const [rankings, setRankings] = useState<{ id: string; name: string; score: number }[] | null>(null);
   const [winnerId, setWinnerId] = useState<string | null>(null);
 
-  const applyTurn = useCallback((t: number) => {
-    turnRef.current = t;
+  const emitAim = useCallback((aim: number | null) => {
+    aimRef.current = aim;
     const s = getSocket();
-    if (s.connected) s.emit("input", { turn: t });
+    if (s.connected) {
+      s.emit("input", { aim, gain: clampSensitivity(sensitivityRef.current) });
+    }
   }, []);
 
-  const recomputeTurn = useCallback(() => {
-    applyTurn(
-      turnFromKeysScaled(keysRef.current.left, keysRef.current.right, sensitivityRef.current),
-    );
-  }, [applyTurn]);
+  const recomputeAim = useCallback(() => {
+    const dir = dirFromState(keysRef.current) ?? screenDirRef.current ?? padDirRef.current;
+    emitAim(aimFromDir(dir));
+  }, [emitAim]);
 
-  // Re-send scaled turn when sensitivity changes mid-hold
   useEffect(() => {
-    recomputeTurn();
-  }, [sensitivity, recomputeTurn]);
+    recomputeAim();
+  }, [sensitivity, recomputeAim]);
 
   useEffect(() => {
     const s = getSocket();
@@ -108,7 +117,7 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
       if (initialMode === "create") {
         s.emit("room:create", { name: playerName }, (res) => {
           if (!res?.ok) {
-            setError(res && "error" in res ? res.error : "Create failed");
+            setError(res && "error" in res ? res.error : "Couldn’t create the room. Try again.");
             return;
           }
           playerIdRef.current = res.playerId;
@@ -116,7 +125,7 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
       } else {
         s.emit("room:join", { code: joinCode ?? "", name: playerName }, (res) => {
           if (!res?.ok) {
-            setError(res && "error" in res ? res.error : "Join failed");
+            setError(res && "error" in res ? res.error : "Couldn’t join. Check the code and try again.");
             return;
           }
           playerIdRef.current = res.playerId;
@@ -205,10 +214,18 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
         keysRef.current.right = down;
         e.preventDefault();
       }
+      if (e.code === "ArrowUp" || e.code === "KeyW") {
+        keysRef.current.up = down;
+        e.preventDefault();
+      }
+      if (e.code === "ArrowDown" || e.code === "KeyS") {
+        keysRef.current.down = down;
+        e.preventDefault();
+      }
       if (e.code === "KeyM" && down) {
         setMutedState(toggleMute());
       }
-      recomputeTurn();
+      recomputeAim();
     };
     const kd = (e: KeyboardEvent) => onKey(e, true);
     const ku = (e: KeyboardEvent) => onKey(e, false);
@@ -218,22 +235,35 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
     };
-  }, [recomputeTurn]);
+  }, [recomputeAim]);
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    return attachSwipe(el, (dir) => {
-      applyTurn(scaleTurn(dir, sensitivityRef.current));
-    });
-  }, [applyTurn, room?.status]);
+    return attachScreenAim(
+      el,
+      (dir) => {
+        screenDirRef.current = dir;
+        recomputeAim();
+      },
+      {
+        isBlocked: () => {
+          const st = room?.status;
+          return st !== "playing" && st !== "countdown";
+        },
+      },
+    );
+  }, [recomputeAim, room?.status]);
 
-  // Send input at ~20 Hz while playing
+  // Resend aim at ~20 Hz while playing (reconnect / drop safety)
   useEffect(() => {
     const id = setInterval(() => {
       const st = room?.status;
       if (st === "playing" || st === "countdown") {
-        getSocket().emit("input", { turn: turnRef.current });
+        getSocket().emit("input", {
+          aim: aimRef.current,
+          gain: clampSensitivity(sensitivityRef.current),
+        });
       }
     }, 50);
     return () => clearInterval(id);
@@ -381,17 +411,24 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
 
   return (
     <div className="relative h-dvh w-full overflow-hidden">
-      <div ref={wrapRef} className="absolute inset-0 touch-none">
+      <div
+        ref={wrapRef}
+        className="absolute inset-0 touch-none select-none"
+        style={{ touchAction: "none", cursor: "crosshair" }}
+        aria-label="Game area. Press toward a screen edge to aim that direction."
+      >
         <canvas ref={canvasRef} className="block h-full w-full" />
       </div>
 
       {inLobby && (
         <div className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-[#1A0F1F]/25 p-3 backdrop-blur-[2px] safe-pb sm:p-6">
           {!connected && !error ? (
-            <div className="modal-card text-center font-[family-name:var(--font-inter)] text-white/70">
-              Connecting to game server…
-              <p className="mt-2 break-all text-xs text-white/40">
-                {process.env.NEXT_PUBLIC_WS_URL || "http://localhost:3001"}
+            <div className="modal-card text-center">
+              <p className="font-[family-name:var(--font-space)] text-lg text-white">
+                Getting you into the arena…
+              </p>
+              <p className="mt-2 font-[family-name:var(--font-inter)] text-sm text-white/55">
+                This can take a few seconds if the lobby is waking up. Hang tight.
               </p>
             </div>
           ) : error && !room ? (
@@ -428,13 +465,9 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
           <CountdownOverlay value={room?.countdown ?? null} />
           <SettingsButton sensitivity={sensitivity} onSensitivityChange={setSensitivity} />
           <MobileControls
-            onLeft={(d) => {
-              keysRef.current.left = d;
-              recomputeTurn();
-            }}
-            onRight={(d) => {
-              keysRef.current.right = d;
-              recomputeTurn();
+            onDir={(dir) => {
+              padDirRef.current = dir;
+              recomputeAim();
             }}
           />
           {room?.status === "gameover" && (
@@ -453,7 +486,7 @@ export function MultiplayerGame({ playerName, initialMode, joinCode, onExit }: P
             className="pointer-events-none absolute left-1/2 z-10 hidden -translate-x-1/2 text-center font-[family-name:var(--font-inter)] text-xs text-white/50 sm:block"
             style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
           >
-            Room {room?.code} · M mute ({muted || isMuted() ? "on" : "off"}) · ⚙ sensitivity
+            Aim 4-way · Room {room?.code} · M mute
           </div>
         </>
       )}
