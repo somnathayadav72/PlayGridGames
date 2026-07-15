@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const space = Space_Grotesk({
@@ -13,14 +16,21 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://play-grid-games.vercel.app");
+const siteUrl = getSiteUrl();
 
 const siteName = "Play Grid Games";
 const defaultTitle = "Play Grid Games — Free multiplayer browser games";
 const description =
   "Play free real-time multiplayer games in your browser. Snake battle-royale, classic Ludo with friends, room codes, no install. Grab a friend and play on Play Grid Games.";
+
+/** Explicit OG/Twitter image so WhatsApp & friends always get a public absolute URL */
+const shareImage = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Play Grid Games — multiplayer browser games",
+  type: "image/png",
+} as const;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -72,11 +82,13 @@ export const metadata: Metadata = {
     siteName,
     title: defaultTitle,
     description,
+    images: [shareImage],
   },
   twitter: {
     card: "summary_large_image",
     title: defaultTitle,
     description,
+    images: [shareImage],
   },
   appleWebApp: {
     capable: true,
@@ -139,6 +151,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }}
         />
         {children}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

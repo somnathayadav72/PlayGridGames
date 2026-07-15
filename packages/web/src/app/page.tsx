@@ -14,6 +14,22 @@ export const metadata: Metadata = {
     description:
       "Real-time multiplayer in your browser. Snake, Ludo, and more. Create a room, share the code, play.",
     url: "/",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Play Grid Games — multiplayer browser games",
+        type: "image/png",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Play Grid Games — Free multiplayer browser games",
+    description:
+      "Real-time multiplayer in your browser. Snake, Ludo, and more. Create a room, share the code, play.",
+    images: ["/opengraph-image"],
   },
 };
 

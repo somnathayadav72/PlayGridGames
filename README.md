@@ -66,7 +66,9 @@ Hub cards are driven only by the registry — no other hub files need edits for 
 
 ## Deploy
 
-- **Web** → Vercel (or similar); set `NEXT_PUBLIC_WS_URL` to your `wss://` host and optionally `NEXT_PUBLIC_SITE_URL` to your public site URL (SEO canonicals)  
+- **Web** → Vercel (or similar); set `NEXT_PUBLIC_WS_URL` to your `wss://` host  
+- **Required for WhatsApp / social link previews:** set `NEXT_PUBLIC_SITE_URL` to your public production origin (e.g. `https://play-grid-games.vercel.app`) on Vercel **before** building. Without it, Open Graph URLs can point at a private per-deploy host and previews fail.  
+- **Analytics:** `@vercel/analytics` + `@vercel/speed-insights` are in the root layout. Enable **Web Analytics** and **Speed Insights** in the Vercel project dashboard after deploy.  
 - **Server** → Fly / Railway / Render (long-lived Node); set `CORS_ORIGIN` to the web origin  
 
 Do **not** put Socket.IO on Next.js serverless routes.
